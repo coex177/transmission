@@ -25,6 +25,7 @@
 #include <gtkmm/cellrendererprogress.h>
 #include <gtkmm/cellrenderertext.h>
 #include <gtkmm/cellrenderertoggle.h>
+#include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/treemodel.h>
 #include <gtkmm/treemodelcolumn.h>
@@ -43,6 +44,8 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+
+#include <gdk/gdkkeysyms.h>
 
 using namespace std::literals;
 
@@ -123,6 +126,7 @@ private:
     bool onViewButtonPressed(guint button, TrGdkModifierType state, double view_x, double view_y);
     bool onViewPathToggled(Gtk::TreeViewColumn* col, Gtk::TreeModel::Path const& path);
     void onRowActivated(Gtk::TreeModel::Path const& path, Gtk::TreeViewColumn* col);
+    void rename_selected();
     void cell_edited_callback(Glib::ustring const& path_string, Glib::ustring const& newname);
     void on_rename_done(Glib::ustring const& path_string, Glib::ustring const& newname, int error);
     void on_rename_done_idle(Glib::ustring const& path_string, Glib::ustring const& newname, int error);
@@ -870,6 +874,39 @@ void FileList::Impl::on_rename_done_idle(Glib::ustring const& path_string, Glib:
     }
 }
 
+void FileList::Impl::rename_selected()
+{
+    auto const sel = view_->get_selection();
+
+    if (!sel)
+    {
+        return;
+    }
+
+    auto const rows = sel->get_selected_rows();
+
+    if (rows.size() != 1)
+    {
+        return;
+    }
+
+    auto const iter = store_->get_iter(rows.front());
+
+    if (!iter)
+    {
+        return;
+    }
+
+    auto const path_string = rows.front().to_string();
+    auto const old_name = iter->get_value(file_cols.label);
+
+    gtr_prompt_for_name(
+        gtr_widget_get_window(widget_),
+        _("Rename"),
+        old_name,
+        [this, path_string](Glib::ustring const& new_name) { cell_edited_callback(path_string, new_name); });
+}
+
 void FileList::Impl::cell_edited_callback(Glib::ustring const& path_string, Glib::ustring const& newname)
 {
     tr_torrent* const tor = core_->find_torrent(torrent_id_);
@@ -953,6 +990,38 @@ FileList::Impl::Impl(
     /* set up view */
     auto const sel = view_->get_selection();
     sel->set_mode(TR_GTK_SELECTION_MODE(MULTIPLE));
+
+#if GTKMM_CHECK_VERSION(4, 0, 0)
+    {
+        auto controller = Gtk::EventControllerKey::create();
+        controller->signal_key_pressed().connect(
+            [this](guint keyval, guint /*keycode*/, Gdk::ModifierType /*state*/)
+            {
+                if (keyval == GDK_KEY_F2)
+                {
+                    rename_selected();
+                    return true;
+                }
+
+                return false;
+            },
+            false);
+        view_->add_controller(controller);
+    }
+#else
+    view_->signal_key_press_event().connect(
+        [this](GdkEventKey* event)
+        {
+            if (event->keyval == GDK_KEY_F2)
+            {
+                rename_selected();
+                return true;
+            }
+
+            return false;
+        },
+        false);
+#endif
     view_->expand_all();
     view_->set_search_column(file_cols.label);
 
@@ -972,10 +1041,8 @@ FileList::Impl::Impl(
 #endif
         /* add text renderer */
         auto* text_rend = Gtk::make_managed<Gtk::CellRendererText>();
-        text_rend->property_editable() = true;
         text_rend->property_ellipsize() = TR_PANGO_ELLIPSIZE_MODE(END);
         text_rend->property_scale() = FileAndSizeScale;
-        text_rend->signal_edited().connect(sigc::mem_fun(*this, &Impl::cell_edited_callback));
         col->pack_start(*text_rend, true);
         col->set_spacing(GUI_PAD_SMALL);
         col->add_attribute(text_rend->property_text(), file_cols.label);

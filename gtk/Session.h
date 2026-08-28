@@ -167,6 +167,11 @@ public:
 
     void open_folder(tr_torrent_id_t torrent_id) const;
 
+    /* Open the torrent's own payload with the desktop default handler:
+     * the file itself for a single-file torrent, the top-level folder
+     * for a multi-file one. Falls back to the containing directory. */
+    void open_torrent_item(tr_torrent_id_t torrent_id) const;
+
     sigc::signal<void(ErrorCode, Glib::ustring const&)>& signal_add_error();
     sigc::signal<void(tr_ctor*)>& signal_add_prompt();
     sigc::signal<void(bool)>& signal_blocklist_updated();

@@ -5,6 +5,7 @@
 
 #include "Utils.h"
 
+#include "HigWorkarea.h"
 #include "Prefs.h"
 #include "PrefsDialog.h"
 #include "Session.h"
@@ -25,7 +26,10 @@
 #include <glibmm/i18n.h>
 #include <glibmm/quark.h>
 #include <glibmm/spawn.h>
+#include <gtkmm/box.h>
 #include <gtkmm/cellrenderertext.h>
+#include <gtkmm/dialog.h>
+#include <gtkmm/entry.h>
 #include <gtkmm/liststore.h>
 #include <gtkmm/messagedialog.h>
 #include <gtkmm/treemodel.h>
@@ -613,6 +617,62 @@ Glib::ustring gtr_get_help_uri()
 {
     static auto const uri = fmt::format("https://transmissionbt.com/help/gtk/{}.{}x", MAJOR_VERSION, MINOR_VERSION / 10);
     return uri;
+}
+
+void gtr_prompt_for_name(
+    Gtk::Window& parent,
+    Glib::ustring const& title,
+    Glib::ustring const& current_name,
+    std::function<void(Glib::ustring const&)> const& on_accept)
+{
+    auto dialog = std::make_shared<Gtk::Dialog>(title, parent, true /*modal*/);
+
+    dialog->add_button(_("_Cancel"), TR_GTK_RESPONSE_TYPE(CANCEL));
+    dialog->add_button(_("_Rename"), TR_GTK_RESPONSE_TYPE(ACCEPT));
+    dialog->set_default_response(TR_GTK_RESPONSE_TYPE(ACCEPT));
+
+    auto* entry = Gtk::make_managed<Gtk::Entry>();
+    entry->set_text(current_name);
+    entry->set_activates_default(true);
+    entry->set_width_chars(50);
+    entry->set_hexpand(true);
+    entry->set_margin(GUI_PAD_BIG);
+
+    /* Preselect the stem so the extension survives an overtype. */
+    if (auto const dot = current_name.rfind('.'); dot != Glib::ustring::npos && dot != 0)
+    {
+        entry->select_region(0, static_cast<int>(dot));
+    }
+    else
+    {
+        entry->select_region(0, -1);
+    }
+
+    auto* const content = dialog->get_content_area();
+#if GTKMM_CHECK_VERSION(4, 0, 0)
+    content->append(*entry);
+#else
+    content->pack_start(*entry, true, true, 0);
+    entry->show();
+#endif
+
+    dialog->signal_response().connect(
+        [dialog, entry, current_name, on_accept](int response) mutable
+        {
+            if (response == TR_GTK_RESPONSE_TYPE(ACCEPT))
+            {
+                if (auto const name = gtr_str_strip(entry->get_text()); !name.empty() && name != current_name)
+                {
+                    on_accept(name);
+                }
+            }
+
+            dialog.reset();
+        });
+
+    dialog->set_default_widget(*dialog->get_widget_for_response(TR_GTK_RESPONSE_TYPE(ACCEPT)));
+    dialog->show();
+    entry->grab_focus();
 }
 
 void gtr_open_file(std::string const& path)

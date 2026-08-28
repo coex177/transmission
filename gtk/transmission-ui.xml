@@ -77,6 +77,12 @@
       <attribute name="label" translatable="yes">_Torrent</attribute>
       <section>
         <item>
+          <attribute name="action">win.open-torrent-item</attribute>
+          <attribute name="icon">document-open</attribute>
+          <attribute name="label" translatable="yes">_Open</attribute>
+          <attribute name="tooltip" translatable="yes">Open with the default application</attribute>
+        </item>
+        <item>
           <attribute name="action">win.show-torrent-properties</attribute>
           <attribute name="icon">document-properties</attribute>
           <attribute name="label" translatable="yes">_Properties</attribute>
@@ -88,6 +94,12 @@
           <attribute name="icon">document-open</attribute>
           <attribute name="label" translatable="yes">Open Fold_er</attribute>
           <attribute name="accel">&lt;control&gt;E</attribute>
+        </item>
+        <item>
+          <attribute name="action">win.rename-torrent</attribute>
+          <attribute name="label" translatable="yes">Re_name…</attribute>
+          <attribute name="accel">F2</attribute>
+          <attribute name="tooltip" translatable="yes">Rename this torrent</attribute>
         </item>
       </section>
       <section>
@@ -288,6 +300,12 @@
   <menu id="main-window-popup">
     <section>
       <item>
+        <attribute name="action">win.open-torrent-item</attribute>
+        <attribute name="icon">document-open</attribute>
+        <attribute name="label" translatable="yes">_Open</attribute>
+        <attribute name="tooltip" translatable="yes">Open with the default application</attribute>
+      </item>
+      <item>
         <attribute name="action">win.show-torrent-properties</attribute>
         <attribute name="icon">document-properties</attribute>
         <attribute name="label" translatable="yes">_Properties</attribute>
@@ -299,6 +317,12 @@
         <attribute name="icon">document-open</attribute>
         <attribute name="label" translatable="yes">Open Fold_er</attribute>
         <attribute name="accel">&lt;control&gt;E</attribute>
+      </item>
+      <item>
+        <attribute name="action">win.rename-torrent</attribute>
+        <attribute name="label" translatable="yes">Re_name…</attribute>
+        <attribute name="accel">F2</attribute>
+        <attribute name="tooltip" translatable="yes">Rename this torrent</attribute>
       </item>
     </section>
     <section>

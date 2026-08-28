@@ -145,6 +145,8 @@ private:
 
 private:
     void show_details_dialog_for_selected_torrents();
+    void rename_selected_torrent();
+    void on_torrent_rename_done(Glib::ustring const& old_name, Glib::ustring const& new_name, int error);
     void show_about_dialog();
 
     bool refresh_actions();
@@ -272,6 +274,100 @@ std::vector<tr_torrent_id_t> Application::Impl::get_selected_torrent_ids() const
     return ids;
 }
 
+namespace
+{
+
+struct TorrentRenameData
+{
+    Glib::ustring old_name;
+    Glib::ustring new_name;
+    std::function<void(Glib::ustring const&, Glib::ustring const&, int)> on_done;
+};
+
+} // namespace
+
+void Application::Impl::rename_selected_torrent()
+{
+    auto const ids = get_selected_torrent_ids();
+
+    if (ids.size() != 1)
+    {
+        return;
+    }
+
+    auto const id = ids.front();
+    auto* const tor = core_->find_torrent(id);
+
+    if (tor == nullptr)
+    {
+        return;
+    }
+
+    auto const old_name = Glib::ustring{ tr_torrentName(tor) };
+
+    gtr_prompt_for_name(
+        *wind_,
+        _("Rename Torrent"),
+        old_name,
+        [this, id, old_name](Glib::ustring const& new_name)
+        {
+            auto* const t = core_->find_torrent(id);
+
+            if (t == nullptr)
+            {
+                return;
+            }
+
+            auto data = std::make_unique<TorrentRenameData>();
+            data->old_name = old_name;
+            data->new_name = new_name;
+            data->on_done = [this](Glib::ustring const& from, Glib::ustring const& to, int error)
+            { on_torrent_rename_done(from, to, error); };
+
+            tr_torrentRenamePath(
+                t,
+                old_name.c_str(),
+                new_name.c_str(),
+                static_cast<tr_torrent_rename_done_func>(
+                    [](tr_torrent* /*tor*/, char const* /*oldpath*/, char const* /*newname*/, int error, gpointer user_data)
+                    {
+                        /* called off the GTK thread -- hop back before touching any widget */
+                        auto* const d = static_cast<TorrentRenameData*>(user_data);
+                        Glib::signal_idle().connect_once(
+                            [d, error]()
+                            {
+                                auto const grave = std::unique_ptr<TorrentRenameData>(d);
+                                grave->on_done(grave->old_name, grave->new_name, error);
+                            });
+                    }),
+                data.release());
+        });
+}
+
+void Application::Impl::on_torrent_rename_done(Glib::ustring const& old_name, Glib::ustring const& new_name, int error)
+{
+    if (error == 0)
+    {
+        return;
+    }
+
+    auto w = std::make_shared<Gtk::MessageDialog>(
+        *wind_,
+        fmt::format(
+            fmt::runtime(_("Couldn't rename '{old_path}' as '{path}': {error} ({error_code})")),
+            fmt::arg("old_path", old_name),
+            fmt::arg("path", new_name),
+            fmt::arg("error", tr_strerror(error)),
+            fmt::arg("error_code", error)),
+        false,
+        TR_GTK_MESSAGE_TYPE(ERROR),
+        TR_GTK_BUTTONS_TYPE(CLOSE),
+        true);
+    w->set_secondary_text(_("Please correct the errors and try again."));
+    w->signal_response().connect([w](int /*response*/) mutable { w.reset(); });
+    w->show();
+}
+
 void Application::Impl::show_details_dialog_for_selected_torrents()
 {
     auto const ids = get_selected_torrent_ids();
@@ -351,6 +447,8 @@ bool Application::Impl::refresh_actions()
         gtr_action_set_sensitive("queue-move-bottom", has_selection);
         gtr_action_set_sensitive("show-torrent-properties", has_selection);
         gtr_action_set_sensitive("open-torrent-folder", sel_counts.total_count == 1);
+        gtr_action_set_sensitive("open-torrent-item", sel_counts.total_count == 1);
+        gtr_action_set_sensitive("rename-torrent", sel_counts.total_count == 1);
         gtr_action_set_sensitive("copy-magnet-link-to-clipboard", sel_counts.total_count == 1);
 
         bool const can_update = wind_ != nullptr &&
@@ -1563,6 +1661,14 @@ void Application::Impl::actions_handler(Glib::ustring const& action_name)
     else if (action_name == "open-torrent-folder")
     {
         wind_->for_each_selected_torrent([this](auto const& torrent) { core_->open_folder(torrent->get_id()); });
+    }
+    else if (action_name == "open-torrent-item")
+    {
+        wind_->for_each_selected_torrent([this](auto const& torrent) { core_->open_torrent_item(torrent->get_id()); });
+    }
+    else if (action_name == "rename-torrent")
+    {
+        rename_selected_torrent();
     }
     else if (action_name == "show-torrent-properties")
     {

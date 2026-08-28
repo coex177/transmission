@@ -95,6 +95,15 @@ void gtr_open_uri(Glib::ustring const& uri);
 
 void gtr_open_file(std::string const& path);
 
+/* Prompt for a new name with a modal entry dialog.
+ * `on_accept` is called with the trimmed text when the user confirms
+ * and the text actually differs from `current_name`. */
+void gtr_prompt_for_name(
+    Gtk::Window& parent,
+    Glib::ustring const& title,
+    Glib::ustring const& current_name,
+    std::function<void(Glib::ustring const&)> const& on_accept);
+
 Glib::ustring gtr_get_help_uri();
 
 /***

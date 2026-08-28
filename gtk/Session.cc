@@ -1417,6 +1417,32 @@ FaviconCache<Glib::RefPtr<Gdk::Pixbuf>>& Session::favicon_cache() const
     return impl_->favicon_cache();
 }
 
+void Session::open_torrent_item(tr_torrent_id_t torrent_id) const
+{
+    auto const* const tor = find_torrent(torrent_id);
+
+    if (tor == nullptr)
+    {
+        return;
+    }
+
+    char const* const current_dir = tr_torrentGetCurrentDir(tor);
+
+    /* single-file torrent -> the file itself; otherwise the top-level folder */
+    auto const relative = tr_torrentFileCount(tor) == 1 ? std::string{ tr_torrentFile(tor, 0).name } :
+                                                          std::string{ tr_torrentName(tor) };
+
+    if (auto path = Glib::build_filename(current_dir, relative); Glib::file_test(path, TR_GLIB_FILE_TEST(EXISTS)))
+    {
+        gtr_open_file(path);
+    }
+    else
+    {
+        /* not downloaded yet (or renamed underneath us) -- show where it lives */
+        gtr_open_file(current_dir);
+    }
+}
+
 void Session::open_folder(tr_torrent_id_t torrent_id) const
 {
     auto const* tor = find_torrent(torrent_id);

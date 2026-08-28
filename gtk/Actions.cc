@@ -78,7 +78,7 @@ constexpr std::array<std::pair<std::string_view, tr_quark>, 6U> const PrefToggle
     { "sort-reversed"sv, TR_KEY_sort_reversed },
 } };
 
-constexpr std::array<std::string_view, 29U> const Entries = {
+constexpr std::array<std::string_view, 31U> const Entries = {
     "copy-magnet-link-to-clipboard"sv,
     "delete-torrent"sv,
     "deselect-all"sv,
@@ -89,6 +89,7 @@ constexpr std::array<std::string_view, 29U> const Entries = {
     "open-torrent"sv,
     "open-torrent-folder"sv,
     "open-torrent-from-url"sv,
+    "open-torrent-item"sv,
     "pause-all-torrents"sv,
     "present-main-window"sv,
     "queue-move-bottom"sv,
@@ -97,6 +98,7 @@ constexpr std::array<std::string_view, 29U> const Entries = {
     "queue-move-up"sv,
     "quit"sv,
     "relocate-torrent"sv,
+    "rename-torrent"sv,
     "remove-torrent"sv,
     "select-all"sv,
     "show-about-dialog"sv,
